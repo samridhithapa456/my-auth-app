@@ -12,6 +12,10 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 - **Protected routes**: `/dashboard` requires login, and `/admin` requires the `ADMIN` role
 - **Defense in depth**: roles are checked in the route proxy and again inside the admin page
 - **Admin panel** that lists all registered users with their role and join date
+- **Role management**: admins can promote or demote other users from a dropdown
+- **Server-side authorization**: every role change re-checks the caller's role in the database, not just the session cookie
+- **Self-demotion protection**: an admin cannot change their own role, so the app always keeps at least one admin
+- **Audit log**: every role change is recorded (who, whom, old role, new role, when) in the same database transaction as the change
 - **Secure sessions** using signed, httpOnly JWT cookies
 - Secrets kept in environment variables, never committed to Git
 
@@ -32,7 +36,8 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 2. After the provider approves the login, Auth.js creates (or finds) the user in PostgreSQL through the Prisma adapter. New users get the `USER` role by default.
 3. The user's id and role are copied into a signed JWT session cookie.
 4. The route proxy checks that cookie on every request to `/dashboard/*` and `/admin/*`. Logged-out users go to `/login`, and non-admins are redirected away from `/admin`.
-5. The admin page checks the role again on the server before querying the database.
+5. The admin page checks the role again in the database before loading any data.
+6. When an admin changes a role, a server action validates the input, confirms the caller is still an admin, blocks changes to their own account, then updates the user and writes the audit entry in one transaction.
 
 The app never sees or stores user passwords.
 
@@ -44,12 +49,13 @@ my-auth-app/
 │   ├── api/auth/[...nextauth]/route.ts   Auth.js route handlers
 │   ├── login/page.tsx                    Login page
 │   ├── dashboard/page.tsx                Dashboard (shows name, email, role)
-│   ├── admin/page.tsx                    Admin-only user list
+│   ├── admin/page.tsx                    Admin-only user list, role dropdowns, audit log
+│   ├── admin/actions.ts                  Server action that changes roles
 │   ├── layout.tsx
 │   └── page.tsx
 ├── lib/prisma.ts                         Prisma client (singleton)
-├── prisma/schema.prisma                  Database schema (User, Account, Session, Role)
-├── prisma7.config.ts                      Prisma CLI configuration
+├── prisma/schema.prisma                  Database schema (User, Account, Session, AuditLog, Role)
+├── prisma.config.ts                      Prisma CLI configuration
 ├── auth.config.ts                        Providers and callbacks (no database access)
 ├── auth.ts                               Full Auth.js setup with Prisma adapter
 ├── proxy.ts                              Route protection
@@ -120,9 +126,9 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Visiting `/dashboard` while logged out sends you to `/login`.
 
-### 6. Make yourself an admin
+### 6. Create the first admin
 
-New users start as `USER`. To promote an account, open Prisma Studio, set the user's `role` to `ADMIN`, then sign out and sign in again:
+New users start as `USER`. The first admin has to be created by hand. Open Prisma Studio, set your user's `role` to `ADMIN`, then sign out and sign in again. After that, admins can change other users' roles from `/admin`:
 
 ```bash
 npx prisma studio
@@ -132,14 +138,16 @@ npx prisma studio
 
 - OAuth secrets, the session secret and the database URL live only in `.env.local`
 - Sessions are stored in signed, httpOnly cookies, so client-side JavaScript cannot read them
-- Role checks happen on the server (route proxy and page), not only in the UI
+- Role checks happen on the server (route proxy, page and server action), not only in the UI
+- Role changes re-read the caller's role from the database, so a demoted admin loses access immediately even with an old session cookie
+- Submitted role values are validated on the server before anything is written
 - The app never handles user passwords
 
 ## Roadmap
 
 - [x] **Phase 1:** OAuth login (Google, GitHub), protected dashboard, sign out
 - [x] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access, admin page
-  - [ ] Admin UI to change user roles, with an audit log
+  - [x] Admin UI to change user roles, with an audit log
 - [ ] **Phase 3:** Rate limiting, security headers, MFA (authenticator app), passkeys (WebAuthn)
 - [ ] **Phase 4:** REST API backend and a real dashboard
 - [ ] **Phase 5:** Docker, CI/CD with GitHub Actions, deployment on AWS

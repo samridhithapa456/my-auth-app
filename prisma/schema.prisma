@@ -59,3 +59,14 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String
+  actorEmail  String?
+  targetId    String
+  targetEmail String?
+  fromRole    Role
+  toRole      Role
+  createdAt   DateTime @default(now())
+}
