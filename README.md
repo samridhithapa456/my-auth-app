@@ -1,17 +1,19 @@
 # My Auth App
 
-A full stack authentication starter built with **Next.js 16** and **Auth.js**. Users sign in with their **Google** or **GitHub** account and land on a protected dashboard. Anyone who is not logged in is redirected to the login page.
+A full stack authentication app built with **Next.js 16**, **Auth.js**, **Prisma** and **PostgreSQL**. Users sign in with **Google** or **GitHub**, are saved in a database, and get a role (`USER` or `ADMIN`). Access to pages is enforced on the server based on that role.
 
-This is Phase 1 of a larger project: a secure, multi-user SaaS dashboard with a database, role-based access, MFA and cloud deployment.
+This is an early phase of a larger project: a secure, multi-user SaaS dashboard with MFA, a REST API and cloud deployment.
 
 ## Features
 
 - Sign in with **Google** and **GitHub** using OAuth 2.0 / OpenID Connect
-- **Protected routes**: `/dashboard` is blocked for logged-out users and redirects to `/login`
-- **Secure sessions** handled by Auth.js with signed, httpOnly cookies
-- **Sign out** that clears the session and returns to the login page
+- **Persistent users**: accounts are stored in PostgreSQL through the Auth.js Prisma adapter
+- **Role-based access control (RBAC)** with `USER` and `ADMIN` roles
+- **Protected routes**: `/dashboard` requires login, and `/admin` requires the `ADMIN` role
+- **Defense in depth**: roles are checked in the route proxy and again inside the admin page
+- **Admin panel** that lists all registered users with their role and join date
+- **Secure sessions** using signed, httpOnly JWT cookies
 - Secrets kept in environment variables, never committed to Git
-- Clean, responsive UI built with Tailwind CSS
 
 ## Tech Stack
 
@@ -20,18 +22,19 @@ This is Phase 1 of a larger project: a secure, multi-user SaaS dashboard with a 
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript |
 | Styling | Tailwind CSS |
-| Authentication | Auth.js (NextAuth v5) |
-| Providers | Google OAuth, GitHub OAuth |
+| Authentication | Auth.js (NextAuth v5), Google and GitHub OAuth |
+| Database | PostgreSQL (Neon) |
+| ORM | Prisma 7 with the `pg` driver adapter |
 
 ## How It Works
 
 1. The user clicks **Continue with Google** or **Continue with GitHub** on `/login`.
-2. A server action starts the OAuth flow, and the provider asks the user to approve access.
-3. The provider redirects back to `/api/auth/callback/<provider>`, and Auth.js creates a signed session cookie.
-4. Middleware checks the session on every request to `/dashboard/*`. No session means a redirect to `/login`.
-5. The dashboard reads the session on the server and shows the user's name and email.
+2. After the provider approves the login, Auth.js creates (or finds) the user in PostgreSQL through the Prisma adapter. New users get the `USER` role by default.
+3. The user's id and role are copied into a signed JWT session cookie.
+4. The route proxy checks that cookie on every request to `/dashboard/*` and `/admin/*`. Logged-out users go to `/login`, and non-admins are redirected away from `/admin`.
+5. The admin page checks the role again on the server before querying the database.
 
-The app never sees or stores the user's password.
+The app never sees or stores user passwords.
 
 ## Project Structure
 
@@ -40,21 +43,30 @@ my-auth-app/
 ├── app/
 │   ├── api/auth/[...nextauth]/route.ts   Auth.js route handlers
 │   ├── login/page.tsx                    Login page
-│   ├── dashboard/page.tsx                Protected dashboard
+│   ├── dashboard/page.tsx                Dashboard (shows name, email, role)
+│   ├── admin/page.tsx                    Admin-only user list
 │   ├── layout.tsx
 │   └── page.tsx
-├── auth.ts                               Auth.js configuration (providers, callbacks)
-├── middleware.ts                         Route protection
+├── lib/prisma.ts                         Prisma client (singleton)
+├── prisma/schema.prisma                  Database schema (User, Account, Session, Role)
+├── prisma7.config.ts                      Prisma CLI configuration
+├── auth.config.ts                        Providers and callbacks (no database access)
+├── auth.ts                               Full Auth.js setup with Prisma adapter
+├── proxy.ts                              Route protection
+├── next-auth.d.ts                        Type additions for role and id
 ├── .env.example                          Required environment variables
 └── package.json
 ```
+
+`auth.config.ts` is kept separate from `auth.ts` so the route proxy can use the lightweight config without importing the database client.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20 or newer
-- A GitHub account and a Google account (to create OAuth credentials)
+- Node.js 20.19 or newer
+- A PostgreSQL database (a free [Neon](https://neon.com) project works)
+- A GitHub account and a Google account to create OAuth credentials
 
 ### 1. Clone and install
 
@@ -77,8 +89,6 @@ npm install
 
 ### 3. Set environment variables
 
-Copy the example file and fill in your values:
-
 ```bash
 cp .env.example .env.local
 ```
@@ -89,11 +99,20 @@ AUTH_GITHUB_ID=
 AUTH_GITHUB_SECRET=
 AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
+DATABASE_URL=            # PostgreSQL connection string
 ```
 
-> Never commit `.env.local`. It is already listed in `.gitignore`.
+> Never commit `.env.local`. It is listed in `.gitignore`.
 
-### 4. Run the app
+### 4. Set up the database
+
+```bash
+npx prisma migrate dev --name init
+```
+
+This creates the tables and generates the Prisma client.
+
+### 5. Run the app
 
 ```bash
 npm run dev
@@ -101,19 +120,28 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Visiting `/dashboard` while logged out sends you to `/login`.
 
+### 6. Make yourself an admin
+
+New users start as `USER`. To promote an account, open Prisma Studio, set the user's `role` to `ADMIN`, then sign out and sign in again:
+
+```bash
+npx prisma studio
+```
+
 ## Security Notes
 
-- OAuth secrets and the session secret live only in `.env.local`
+- OAuth secrets, the session secret and the database URL live only in `.env.local`
 - Sessions are stored in signed, httpOnly cookies, so client-side JavaScript cannot read them
-- Protected pages are checked on the server, not only hidden in the UI
+- Role checks happen on the server (route proxy and page), not only in the UI
 - The app never handles user passwords
 
 ## Roadmap
 
 - [x] **Phase 1:** OAuth login (Google, GitHub), protected dashboard, sign out
-- [ ] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access (Admin / User)
-- [ ] **Phase 3:** Email login, MFA (authenticator app), passkeys (WebAuthn)
-- [ ] **Phase 4:** REST API backend (NestJS or FastAPI) and a real dashboard
+- [x] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access, admin page
+  - [ ] Admin UI to change user roles, with an audit log
+- [ ] **Phase 3:** Rate limiting, security headers, MFA (authenticator app), passkeys (WebAuthn)
+- [ ] **Phase 4:** REST API backend and a real dashboard
 - [ ] **Phase 5:** Docker, CI/CD with GitHub Actions, deployment on AWS
 
 ## Author
