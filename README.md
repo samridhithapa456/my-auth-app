@@ -18,6 +18,7 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 - **Audit log**: every role change is recorded (who, whom, old role, new role, when) in the same database transaction as the change
 - **Two-factor authentication for admins**: authenticator-app (TOTP) setup with a QR code, one-time backup codes, and a verification step required before the admin panel
 - **Security hardening**: security headers, Zod input validation and rate limiting on sensitive actions
+- **Passkeys (WebAuthn)**: signed-in users can add a passkey and later sign in with a fingerprint, face unlock or device PIN. This uses Auth.js's experimental Passkey provider
 - **Secure sessions** using signed, httpOnly JWT cookies
 - Secrets kept in environment variables, never committed to Git
 
@@ -33,6 +34,7 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 | ORM | Prisma 7 with the `pg` driver adapter |
 | MFA | TOTP with `otpauth`, QR codes with `qrcode`, AES-256-GCM for secrets at rest |
 | Validation | Zod |
+| Passkeys | WebAuthn via the Auth.js Passkey provider (experimental) and SimpleWebAuthn |
 
 ## How It Works
 
@@ -52,7 +54,9 @@ my-auth-app/
 ├── app/
 │   ├── api/auth/[...nextauth]/route.ts   Auth.js route handlers
 │   ├── login/page.tsx                    Login page
-│   ├── dashboard/page.tsx                Dashboard (shows name, email, role)
+│   ├── login/passkey-sign-in.tsx         "Sign in with a passkey" button
+│   ├── dashboard/page.tsx                Dashboard (name, email, role, passkey count)
+│   ├── dashboard/add-passkey-button.tsx  "Add a passkey" button
 │   ├── admin/page.tsx                    Admin-only user list, role dropdowns, audit log
 │   ├── admin/actions.ts                  Server action that changes roles
 │   ├── admin/mfa/setup/                  QR code and backup codes (first-time setup)
@@ -66,7 +70,7 @@ my-auth-app/
 │   ├── mfa.ts                            TOTP, backup codes and the signed MFA cookie
 │   ├── crypto.ts                         AES-256-GCM encryption for MFA secrets
 │   └── rate-limit.ts                     Simple rate limiter
-├── prisma/schema.prisma                  Database schema (User, Account, Session, AuditLog, BackupCode, Role)
+├── prisma/schema.prisma                  Database schema (User, Account, Session, AuditLog, BackupCode, Authenticator, Role)
 ├── prisma.config.ts                      Prisma CLI configuration
 ├── auth.config.ts                        Providers and callbacks (no database access)
 ├── auth.ts                               Full Auth.js setup with Prisma adapter
@@ -159,6 +163,10 @@ update "User" set "totpEnabled" = false, "totpSecret" = null
 where email = 'admin@example.com';
 ```
 
+### 8. Add a passkey (optional)
+
+Sign in with Google or GitHub, then click **Add a passkey** on the dashboard and approve the prompt (Windows Hello, fingerprint, or a phone). After that, the login page's **Sign in with a passkey** button works. Passkeys are tied to the site's domain, so a passkey created on `localhost` will not work on a deployed site, and you register a new one there.
+
 ## Security Notes
 
 - OAuth secrets, the session secret and the database URL live only in `.env.local`
@@ -172,6 +180,8 @@ where email = 'admin@example.com';
 - MFA is enforced in the admin page and again in the role-change server action, so calling the action directly does not bypass it
 - Code attempts and role changes are rate limited
 - Security headers: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`
+- Passkeys are added only by a signed-in user, so each one is tied to an existing account, and only public keys are stored in the database
+- The Auth.js Passkey provider is still marked experimental by its maintainers, so treat that part as a demonstration
 - The app never handles user passwords
 
 ## Roadmap
@@ -179,10 +189,10 @@ where email = 'admin@example.com';
 - [x] **Phase 1:** OAuth login (Google, GitHub), protected dashboard, sign out
 - [x] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access, admin page
   - [x] Admin UI to change user roles, with an audit log
-- [ ] **Phase 3:** Security hardening
+- [x] **Phase 3:** Security hardening
   - [x] Security headers, Zod input validation, rate limiting
   - [x] MFA for admins (authenticator app, encrypted secrets, backup codes)
-  - [ ] Passkeys (WebAuthn)
+  - [x] Passkeys (WebAuthn, experimental Auth.js provider)
 - [ ] **Phase 4:** REST API backend and a real dashboard
 - [ ] **Phase 5:** Docker, CI/CD with GitHub Actions, deployment on AWS
 
