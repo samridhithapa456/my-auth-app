@@ -1,26 +1,123 @@
 @import "tailwindcss";
 
+/* ---------- Design tokens ---------- */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  color-scheme: light dark;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --page: #edf0ec;
+  --surface: #fbfbf9;
+  --sunken: #e2e7e3;
+  --line: #cbd3ce;
+  --ink: #12262d;
+  --muted: #54676d;
+
+  --brand: #174a5a;
+  --brand-ink: #f4f7f5;
+  --brass: #c9951c;
+  --brass-soft: #f1e3bc;
+
+  --panel: #0f3340;
+  --panel-ink: #e9f1ee;
+
+  --danger: #a8321d;
+  --danger-soft: #f6ddd6;
+  --ok: #26704f;
+  --ok-soft: #d5eadf;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --page: #0c1a20;
+    --surface: #12262e;
+    --sunken: #0a141a;
+    --line: #26414b;
+    --ink: #e6eeeb;
+    --muted: #94a9af;
+
+    --brand: #7cc4d6;
+    --brand-ink: #0c1a20;
+    --brass: #e0b04a;
+    --brass-soft: #3a2f12;
+
+    --panel: #0a252f;
+    --panel-ink: #e9f1ee;
+
+    --danger: #f0917d;
+    --danger-soft: #3b1c16;
+    --ok: #7fd0a4;
+    --ok-soft: #12332a;
   }
 }
 
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-panel: var(--panel);
+  --color-panel-ink: var(--panel-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+
+  --font-sans: var(--font-public);
+  --font-display: var(--font-bricolage);
+  --font-mono: var(--font-jetbrains);
+}
+
+/* ---------- Base ---------- */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-public), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--brass-soft);
+  color: var(--ink);
+}
+
+/* ---------- Reusable pieces ---------- */
+@layer components {
+  .btn {
+    @apply inline-flex h-11 cursor-pointer items-center justify-center gap-2.5 rounded-lg px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply h-9 px-3.5;
+  }
+  .btn-solid {
+    @apply bg-brand text-brand-ink hover:bg-brand/90;
+  }
+  .btn-dark {
+    @apply bg-ink text-page hover:bg-ink/90;
+  }
+  .btn-outline {
+    @apply border border-line bg-surface text-ink hover:bg-sunken;
+  }
+  .field {
+    @apply h-12 w-full rounded-md border border-line bg-surface px-3.5 text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/30;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+  .dot-grid {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgb(255 255 255 / 0.1) 1px,
+      transparent 0
+    );
+    background-size: 22px 22px;
+  }
 }

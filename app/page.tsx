@@ -1,69 +1,61 @@
-import Image from "next/image";
+import Link from "next/link"
+import Brand from "./components/brand"
+import { CheckIcon } from "./components/icons"
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="flex min-h-screen flex-col">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <Brand />
+        <Link href="/login" className="btn btn-outline btn-sm">
+          Sign in
+        </Link>
+      </header>
+
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-16 px-5 py-14 sm:px-8 lg:grid-cols-[1.1fr_1fr]">
+        <div>
+          <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
+            Sign in with a key, not a password.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-6 max-w-lg text-lg leading-8 text-muted">
+            Use Google, GitHub or a passkey. Admins add an authenticator app,
+            and every role change is written to an audit log.
           </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <Link href="/login" className="btn btn-solid h-12 px-6 text-base">
+              Sign in
+            </Link>
+            <Link href="/dashboard" className="btn btn-outline h-12 px-6 text-base">
+              Open dashboard
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Two access cards: what each role can open */}
+        <div className="grid gap-6 sm:grid-cols-2 lg:pb-10">
+          <article className="panel p-6 lg:-rotate-2">
+            <span className="mx-auto mb-6 block h-2 w-12 rounded-full bg-sunken" />
+            <h2 className="font-display text-xl font-bold">User</h2>
+            <p className="mt-1 text-sm text-muted">Every new account starts here.</p>
+            <ul className="mt-5 space-y-3 text-sm">
+              <li className="flex items-center gap-2.5"><span className="text-ok"><CheckIcon /></span>Personal dashboard</li>
+              <li className="flex items-center gap-2.5"><span className="text-ok"><CheckIcon /></span>Add passkeys</li>
+            </ul>
+          </article>
+
+          <article className="rounded-2xl bg-panel p-6 text-panel-ink shadow-lg lg:translate-y-8 lg:rotate-2">
+            <span className="mx-auto mb-6 block h-2 w-12 rounded-full bg-white/15" />
+            <h2 className="font-display text-xl font-bold">Admin</h2>
+            <p className="mt-1 text-sm text-panel-ink/70">Needs a code from your authenticator app.</p>
+            <ul className="mt-5 space-y-3 text-sm">
+              <li className="flex items-center gap-2.5"><span className="text-brass"><CheckIcon /></span>Everything a user can do</li>
+              <li className="flex items-center gap-2.5"><span className="text-brass"><CheckIcon /></span>Admin panel</li>
+              <li className="flex items-center gap-2.5"><span className="text-brass"><CheckIcon /></span>Change roles</li>
+              <li className="flex items-center gap-2.5"><span className="text-brass"><CheckIcon /></span>Read the audit log</li>
+            </ul>
+          </article>
         </div>
       </main>
     </div>
-  );
+  )
 }

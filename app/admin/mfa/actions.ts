@@ -76,7 +76,8 @@ export async function verifyMfa(
     return { error: `Too many attempts. Try again in ${limit.retryAfter}s` }
   }
 
-  const input = String(formData.get("code") ?? "").trim()
+  // Remove all spaces, because authenticator apps show "482 915"
+  const input = String(formData.get("code") ?? "").replace(/\s/g, "")
   if (input.length < 6 || input.length > 20) {
     return { error: "Enter your 6-digit code or a backup code" }
   }

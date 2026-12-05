@@ -11,16 +11,26 @@ export default function VerifyForm() {
   )
 
   return (
-    <form action={formAction} className="space-y-4">
-      <input
-        name="code"
-        autoComplete="one-time-code"
-        placeholder="123456 or backup code"
-        required
-        className="w-full rounded border p-3"
-      />
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      <button disabled={pending} className="rounded bg-black px-4 py-2 text-white disabled:opacity-50">
+    <form action={formAction} className="panel space-y-5 p-6">
+      <div>
+        <label htmlFor="code" className="mb-2 block text-sm font-semibold">
+          Authenticator or backup code
+        </label>
+        <input
+          id="code"
+          name="code"
+          autoComplete="one-time-code"
+          placeholder="123456 or backup code"
+          required
+          className="field font-mono text-lg"
+        />
+      </div>
+      {state.error && (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          {state.error}
+        </p>
+      )}
+      <button disabled={pending} className="btn btn-solid w-full">
         {pending ? "Checking..." : "Verify"}
       </button>
     </form>

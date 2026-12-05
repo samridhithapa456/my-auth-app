@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { signIn } from "next-auth/webauthn"
+import { KeyIcon } from "../components/icons"
 
 export default function AddPasskeyButton() {
   const [error, setError] = useState("")
@@ -16,15 +17,20 @@ export default function AddPasskeyButton() {
   }
 
   return (
-    <div className="mt-4">
+    <div className="mt-6">
       <button
         type="button"
         onClick={handleClick}
-        className="rounded-lg border px-4 py-2 hover:bg-gray-100"
+        className="btn btn-outline"
       >
+        <KeyIcon />
         Add a passkey
       </button>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
