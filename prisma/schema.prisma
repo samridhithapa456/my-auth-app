@@ -25,6 +25,7 @@ model User {
     totpSecret   String?
   totpEnabled  Boolean      @default(false)
   backupCodes  BackupCode[]
+    authenticators Authenticator[]
 }
 
 model Account {
@@ -85,4 +86,19 @@ model BackupCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model Authenticator {
+  credentialID         String  @unique
+  userId               String
+  providerAccountId    String
+  credentialPublicKey  String
+  counter              Int
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, credentialID])
 }

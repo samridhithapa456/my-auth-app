@@ -1,4 +1,5 @@
 import { signIn } from "@/auth"
+import PasskeySignIn from "./passkey-sign-in"
 
 export default function LoginPage() {
   return (
@@ -27,6 +28,10 @@ export default function LoginPage() {
             Continue with GitHub
           </button>
         </form>
+
+        <div className="text-center text-sm text-gray-500">or</div>
+
+        <PasskeySignIn />
       </div>
     </main>
   )

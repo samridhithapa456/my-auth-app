@@ -1,9 +1,14 @@
 import Link from "next/link"
 import { auth, signOut } from "@/auth"
+import { prisma } from "@/lib/prisma"
 import { clearMfaCookie } from "@/lib/mfa"
+import AddPasskeyButton from "./add-passkey-button"
 
 export default async function Dashboard() {
   const session = await auth()
+  const passkeyCount = session?.user?.id
+    ? await prisma.authenticator.count({ where: { userId: session.user.id } })
+    : 0
 
   return (
     <main className="p-8">
@@ -15,6 +20,11 @@ export default async function Dashboard() {
           {session?.user?.role}
         </span>
       </p>
+      <p className="mt-2 text-sm text-gray-600">
+        Passkeys registered: {passkeyCount}
+      </p>
+
+      <AddPasskeyButton />
 
       {session?.user?.role === "ADMIN" && (
         <Link href="/admin" className="mt-4 inline-block underline">
