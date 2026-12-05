@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { auth, signOut } from "@/auth"
+import { clearMfaCookie } from "@/lib/mfa"
 
 export default async function Dashboard() {
   const session = await auth()
@@ -24,6 +25,7 @@ export default async function Dashboard() {
       <form
         action={async () => {
           "use server"
+          await clearMfaCookie()
           await signOut({ redirectTo: "/login" })
         }}
       >

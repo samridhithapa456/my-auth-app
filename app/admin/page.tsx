@@ -1,17 +1,9 @@
-import { redirect } from "next/navigation"
-import { auth } from "@/auth"
+import { requireAdmin } from "@/lib/admin-guard"
 import { prisma } from "@/lib/prisma"
 import { changeUserRole } from "./actions"
 
 export default async function AdminPage() {
-  const session = await auth()
-  if (!session?.user?.id) redirect("/login")
-
-  const me = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { role: true },
-  })
-  if (me?.role !== "ADMIN") redirect("/dashboard")
+  const me = await requireAdmin()
 
   const [users, logs] = await Promise.all([
     prisma.user.findMany({ orderBy: { createdAt: "desc" } }),
@@ -38,7 +30,7 @@ export default async function AdminPage() {
               <td className="p-3">{u.name}</td>
               <td className="p-3">{u.email}</td>
               <td className="p-3">
-                {u.id === session.user.id ? (
+                {u.id === me.id ? (
                   <span className="text-gray-500">{u.role} (you)</span>
                 ) : (
                   <form action={changeUserRole} className="flex gap-2">

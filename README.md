@@ -16,6 +16,8 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 - **Server-side authorization**: every role change re-checks the caller's role in the database, not just the session cookie
 - **Self-demotion protection**: an admin cannot change their own role, so the app always keeps at least one admin
 - **Audit log**: every role change is recorded (who, whom, old role, new role, when) in the same database transaction as the change
+- **Two-factor authentication for admins**: authenticator-app (TOTP) setup with a QR code, one-time backup codes, and a verification step required before the admin panel
+- **Security hardening**: security headers, Zod input validation and rate limiting on sensitive actions
 - **Secure sessions** using signed, httpOnly JWT cookies
 - Secrets kept in environment variables, never committed to Git
 
@@ -29,6 +31,8 @@ This is an early phase of a larger project: a secure, multi-user SaaS dashboard 
 | Authentication | Auth.js (NextAuth v5), Google and GitHub OAuth |
 | Database | PostgreSQL (Neon) |
 | ORM | Prisma 7 with the `pg` driver adapter |
+| MFA | TOTP with `otpauth`, QR codes with `qrcode`, AES-256-GCM for secrets at rest |
+| Validation | Zod |
 
 ## How It Works
 
@@ -51,10 +55,18 @@ my-auth-app/
 │   ├── dashboard/page.tsx                Dashboard (shows name, email, role)
 │   ├── admin/page.tsx                    Admin-only user list, role dropdowns, audit log
 │   ├── admin/actions.ts                  Server action that changes roles
+│   ├── admin/mfa/setup/                  QR code and backup codes (first-time setup)
+│   ├── admin/mfa/verify/                 Code check before the admin panel
+│   ├── admin/mfa/actions.ts              Server actions for MFA setup and verification
 │   ├── layout.tsx
 │   └── page.tsx
-├── lib/prisma.ts                         Prisma client (singleton)
-├── prisma/schema.prisma                  Database schema (User, Account, Session, AuditLog, Role)
+├── lib/
+│   ├── prisma.ts                         Prisma client (singleton)
+│   ├── admin-guard.ts                    Checks login, admin role and MFA in one place
+│   ├── mfa.ts                            TOTP, backup codes and the signed MFA cookie
+│   ├── crypto.ts                         AES-256-GCM encryption for MFA secrets
+│   └── rate-limit.ts                     Simple rate limiter
+├── prisma/schema.prisma                  Database schema (User, Account, Session, AuditLog, BackupCode, Role)
 ├── prisma.config.ts                      Prisma CLI configuration
 ├── auth.config.ts                        Providers and callbacks (no database access)
 ├── auth.ts                               Full Auth.js setup with Prisma adapter
@@ -106,6 +118,8 @@ AUTH_GITHUB_SECRET=
 AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
 DATABASE_URL=            # PostgreSQL connection string
+MFA_ENCRYPTION_KEY=      # 32 random bytes, base64. Generate with:
+                         # node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
 > Never commit `.env.local`. It is listed in `.gitignore`.
@@ -134,6 +148,17 @@ New users start as `USER`. The first admin has to be created by hand. Open Prism
 npx prisma studio
 ```
 
+### 7. Set up two-factor authentication
+
+The first time an admin opens `/admin`, they are sent to `/admin/mfa/setup`. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy), enter the 6-digit code, and save the backup codes shown. On later logins, `/admin` asks for a code (or one backup code) before it opens.
+
+If an admin loses both their phone and their backup codes, reset their MFA directly in the database and set it up again:
+
+```sql
+update "User" set "totpEnabled" = false, "totpSecret" = null
+where email = 'admin@example.com';
+```
+
 ## Security Notes
 
 - OAuth secrets, the session secret and the database URL live only in `.env.local`
@@ -141,6 +166,12 @@ npx prisma studio
 - Role checks happen on the server (route proxy, page and server action), not only in the UI
 - Role changes re-read the caller's role from the database, so a demoted admin loses access immediately even with an old session cookie
 - Submitted role values are validated on the server before anything is written
+- Authenticator secrets are encrypted at rest (AES-256-GCM), and backup codes are stored only as SHA-256 hashes
+- Each backup code works once, and marking it used is a single atomic database update
+- The "MFA passed" cookie is HMAC-signed, httpOnly, SameSite=Strict, tied to the user, and expires after 12 hours
+- MFA is enforced in the admin page and again in the role-change server action, so calling the action directly does not bypass it
+- Code attempts and role changes are rate limited
+- Security headers: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`
 - The app never handles user passwords
 
 ## Roadmap
@@ -148,7 +179,10 @@ npx prisma studio
 - [x] **Phase 1:** OAuth login (Google, GitHub), protected dashboard, sign out
 - [x] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access, admin page
   - [x] Admin UI to change user roles, with an audit log
-- [ ] **Phase 3:** Rate limiting, security headers, MFA (authenticator app), passkeys (WebAuthn)
+- [ ] **Phase 3:** Security hardening
+  - [x] Security headers, Zod input validation, rate limiting
+  - [x] MFA for admins (authenticator app, encrypted secrets, backup codes)
+  - [ ] Passkeys (WebAuthn)
 - [ ] **Phase 4:** REST API backend and a real dashboard
 - [ ] **Phase 5:** Docker, CI/CD with GitHub Actions, deployment on AWS
 

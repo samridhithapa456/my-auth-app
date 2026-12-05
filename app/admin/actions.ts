@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
+import { requireAdmin } from "@/lib/admin-guard"
 
 const changeRoleSchema = z.object({
   userId: z.string().min(1).max(100),
@@ -12,14 +12,8 @@ const changeRoleSchema = z.object({
 })
 
 export async function changeUserRole(formData: FormData) {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Not signed in")
-
-  // Check the role in the database, not only in the cookie
-  const actor = await prisma.user.findUnique({
-    where: { id: session.user.id },
-  })
-  if (actor?.role !== "ADMIN") throw new Error("Forbidden")
+  // Signed in + admin in the database + MFA passed, or it redirects away
+  const actor = await requireAdmin()
 
   // Max 10 role changes per minute per admin
   const limit = rateLimit(`change-role:${actor.id}`, 10, 60_000)
@@ -33,7 +27,6 @@ export async function changeUserRole(formData: FormData) {
   })
   if (!parsed.success) {
     console.error("Invalid role change input:", parsed.error.issues)
-    console.error("Raw form data:", Object.fromEntries(formData))
     throw new Error("Invalid input")
   }
   const { userId: targetId, role: newRole } = parsed.data

@@ -1,0 +1,1 @@
+export type MfaState = { error?: string; codes?: string[] }
