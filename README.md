@@ -1,328 +1,367 @@
-# My Auth App
+# My Auth App 🔐
 
-A full stack authentication app built with **Next.js 16**, **Auth.js**, **Prisma** and **PostgreSQL**. Users sign in with **Google**, **GitHub** or a **passkey**, are saved in a database, and get a role (`USER` or `ADMIN`). Access to pages and API routes is enforced on the server.
+A full-stack authentication application built with **Next.js 16, TypeScript, Auth.js, Prisma 7, and PostgreSQL**.
 
-This is a work in progress toward a larger project: a secure, multi-user SaaS dashboard with MFA, a REST API and cloud deployment.
+My Auth App provides multiple secure sign-in methods, including **Google OAuth, GitHub OAuth, and Passkey authentication (WebAuthn)**. It also includes role-based access control, a personalized dashboard, admin management, two-factor authentication for administrators, and a database-backed Notes feature with REST API support.
 
-## Features
+The project focuses on building a secure, scalable, and user-friendly authentication system.
 
-**Authentication**
-- Sign in with **Google** and **GitHub** using OAuth 2.0 / OpenID Connect
-- **Passkeys (WebAuthn):** signed-in users can add a passkey and later sign in with a fingerprint, face unlock or device PIN (uses the experimental Auth.js Passkey provider)
-- **Persistent users:** accounts are stored in PostgreSQL through the Auth.js Prisma adapter
-- **Secure sessions** using signed, httpOnly JWT cookies
+---
 
-**Access control**
-- **Role-based access control (RBAC)** with `USER` and `ADMIN` roles
-- **Protected routes:** `/dashboard` requires login, and `/admin` requires the `ADMIN` role
-- **Defense in depth:** roles are checked in the route proxy and again inside the admin page
-- **Server-side authorization:** every role change re-checks the caller's role in the database, not just the session cookie
-- **Self-demotion protection:** an admin cannot change their own role, so the app always keeps at least one admin
+## ✨ Features
 
-**Admin tools**
-- **Admin panel** listing all registered users with their role and join date
-- **Role management:** admins can promote or demote other users from a dropdown
-- **Audit log:** every role change is recorded (who, whom, old role, new role, when) in the same database transaction as the change
-- **Two-factor authentication for admins:** authenticator-app (TOTP) setup with a QR code, one-time backup codes, and a verification step before the admin panel
+### 🔑 Authentication
 
-**REST API and dashboard**
-- **Notes:** each user can create, tick off and delete their own notes from the dashboard
-- **REST API** at `/api/notes` backed by the same database, so the dashboard and any other client use one backend
-- **Per-user data isolation:** every query filters by the caller's id, so nobody can read or change another person's notes, even by guessing an id
-- **Personal API keys:** create and revoke keys on the dashboard, then call the API from scripts with `Authorization: Bearer sk_live_...`. Only a SHA-256 hash of each key is stored, and the full key is shown once
-- **API documentation** page at `/docs` with ready-to-copy examples
-- **Rate limiting** of 60 API requests per minute per user, with a `429` response and `Retry-After` header
-- **Input validation** with Zod on every write
-- **Security overview:** the dashboard shows your sign-in methods, passkeys, two-factor status (admins) and your last sign-ins, recorded through the Auth.js `signIn` event
+- **Google Authentication:** Sign in securely using a Google account.
+- **GitHub Authentication:** Authenticate using GitHub OAuth.
+- **Passkey Authentication:** Register and sign in using device-based passkeys through WebAuthn.
+- **Persistent User Accounts:** User profiles and connected OAuth accounts are stored in PostgreSQL.
+- **JWT Sessions:** Authentication sessions use signed JWT cookies.
+- **Sign Out:** Securely end the current session.
 
-**Security hardening**
-- Security headers, Zod input validation and rate limiting on sensitive actions
-- Secrets kept in environment variables, never committed to Git
+### 🛡️ Authorization & Access Control
 
-**Design**
-- Responsive UI with a light and dark theme, built with Tailwind CSS v4 and shared components
+- **Role-Based Access Control (RBAC):** Supports `USER` and `ADMIN` roles.
+- **Protected Dashboard:** Only authenticated users can access the dashboard.
+- **Admin-Only Routes:** Administrative pages are restricted to users with the `ADMIN` role.
+- **Server-Side Authorization:** Access permissions are checked on the server.
+- **Role Management:** Administrators can manage user roles.
+- **Audit Logging:** Administrative role changes are recorded.
 
-## Tech Stack
+### 🔐 Admin Security
+
+- **Two-Factor Authentication (2FA):** TOTP-based authentication for administrators.
+- **QR Code Setup:** Configure an authenticator application by scanning a QR code.
+- **Backup Codes:** Recovery codes are generated for MFA access.
+- **MFA Verification:** Additional verification is required before accessing protected admin functionality.
+
+### 📊 User Dashboard
+
+- Personalized dashboard displaying account information.
+- Displays the user's assigned role.
+- Shows registered passkey count.
+- Allows users to register additional passkeys.
+- Notes management with database persistence.
+- Sign-out functionality.
+
+### 📝 Notes & REST API
+
+- Create personal notes.
+- View saved notes.
+- Update note content and completion status.
+- Delete notes.
+- REST API endpoints backed by PostgreSQL.
+- User-specific data access.
+
+### 🎨 User Interface
+
+- Responsive application layout.
+- Clean and modern interface.
+- Shared UI components.
+- Tailwind CSS styling.
+
+---
+
+## 🧰 Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16 (App Router) |
+| Framework | Next.js 16 |
 | Language | TypeScript |
+| UI Library | React 19 |
 | Styling | Tailwind CSS v4 |
-| Authentication | Auth.js (NextAuth v5), Google and GitHub OAuth |
+| Authentication | Auth.js / NextAuth v5 |
+| OAuth Providers | Google & GitHub |
+| Passkey Authentication | WebAuthn |
 | Database | PostgreSQL (Neon) |
-| ORM | Prisma 7 with the `pg` driver adapter |
-| MFA | TOTP with `otpauth`, QR codes with `qrcode`, AES-256-GCM for secrets at rest |
+| ORM | Prisma 7 |
+| Database Adapter | Prisma PostgreSQL Adapter |
 | Validation | Zod |
-| Passkeys | WebAuthn via the Auth.js Passkey provider (experimental) and SimpleWebAuthn |
-| Containers | Docker and Docker Compose |
-| CI | GitHub Actions (lint and build on every push) |
-| Hosting | Vercel |
+| MFA | TOTP with OTPAuth |
+| QR Code | QRCode |
+| Package Manager | npm |
 
-## How It Works
+---
 
-1. The user clicks **Continue with Google** or **Continue with GitHub** on `/login`, or signs in with a passkey.
-2. After the provider approves the login, Auth.js creates (or finds) the user in PostgreSQL through the Prisma adapter. New users get the `USER` role by default.
-3. The user's id and role are copied into a signed JWT session cookie.
-4. The route proxy checks that cookie on every request to `/dashboard/*` and `/admin/*`. Logged-out users go to `/login`, and non-admins are redirected away from `/admin`.
-5. The admin page checks the role again in the database before loading any data.
-6. When an admin changes a role, a server action validates the input, confirms the caller is still an admin, blocks changes to their own account, then updates the user and writes the audit entry in one transaction.
-7. The API routes under `/api/notes` call `authorizeApi()`. It accepts either a personal API key or the signed-in session, applies the rate limit, returns `401` if nobody is identified, and every query is scoped to that user.
+## ⚙️ How It Works
 
-The app never sees or stores user passwords.
+1. A user opens the login page and chooses Google, GitHub, or Passkey authentication.
+2. Auth.js handles the authentication process.
+3. After successful authentication, the user account and connected provider information are stored in PostgreSQL using the Prisma Adapter.
+4. New users receive the default `USER` role.
+5. A signed JWT session is created for the authenticated user.
+6. The application checks authentication and authorization before allowing access to protected pages.
+7. Administrators can access the admin panel and manage user roles.
+8. Admin access requires additional MFA verification.
+9. Users can manage their personal notes through the dashboard and REST API.
 
-## REST API
+**Note:** The application does not collect or store users' Google or GitHub passwords.
 
-All routes need authentication and return JSON. Authenticate with a personal API key (`Authorization: Bearer sk_live_...`) or, in the browser, your signed-in session. Errors look like `{ "error": "message" }`.
+---
 
-| Method | Route | Body | Description |
-|---|---|---|---|
-| `GET` | `/api/notes` | none | List my notes, newest first |
-| `POST` | `/api/notes` | `{ "title": "...", "body": "..." }` | Create a note (`title` required, max 120 characters) |
-| `GET` | `/api/notes/:id` | none | Get one of my notes |
-| `PATCH` | `/api/notes/:id` | any of `title`, `body`, `done` | Update a note |
-| `DELETE` | `/api/notes/:id` | none | Delete a note |
+## 📁 Project Structure
 
-Status codes: `200` OK, `201` created, `400` invalid input, `401` not authenticated, `404` not found (including notes that belong to someone else), `429` too many requests (60 per minute per user).
-
-Try it from the browser console while signed in:
-
-```js
-fetch('/api/notes').then(r => r.json()).then(console.log)
-```
-
-### API keys
-
-Create keys in the **API keys** panel on the dashboard (up to 5 active keys). The full key is shown once, and only its hash is stored. Use it from any program:
-
-```bash
-curl http://localhost:3000/api/notes -H "Authorization: Bearer sk_live_your_key"
-```
-
-Keys are managed through `/api/keys` (list, create) and `/api/keys/:id` (revoke). Those routes accept a signed-in session only, so an API key can never create or revoke other keys. The full reference is served at `/docs`.
-
-## Project Structure
-
-```
+```text
 my-auth-app/
+│
 ├── app/
-│   ├── api/auth/[...nextauth]/route.ts   Auth.js route handlers
-│   ├── api/notes/route.ts                GET list, POST create
-│   ├── api/notes/[id]/route.ts           GET, PATCH, DELETE one note
-│   ├── api/keys/route.ts                 List and create API keys (session only)
-│   ├── api/keys/[id]/route.ts            Revoke an API key
-│   ├── docs/page.tsx                     Public API documentation
-│   ├── components/                       Shared UI: app shell, brand, icons, role badge
-│   ├── login/page.tsx                    Login page
-│   ├── login/passkey-sign-in.tsx         "Sign in with a passkey" button
-│   ├── dashboard/page.tsx                Dashboard (account, passkeys, notes)
-│   ├── dashboard/notes.tsx               Notes list and form (client component)
-│   ├── dashboard/api-keys.tsx            API keys panel (client component)
-│   ├── dashboard/security-overview.tsx   Sign-in methods and recent sign-ins
-│   ├── dashboard/add-passkey-button.tsx  "Add a passkey" button
-│   ├── admin/page.tsx                    Admin-only user list, role dropdowns, audit log
-│   ├── admin/actions.ts                  Server action that changes roles
-│   ├── admin/mfa/setup/                  QR code and backup codes (first-time setup)
-│   ├── admin/mfa/verify/                 Code check before the admin panel
-│   ├── admin/mfa/actions.ts              Server actions for MFA setup and verification
-│   ├── globals.css                       Design tokens and shared styles
+│   ├── api/
+│   │   ├── auth/
+│   │   │   └── [...nextauth]/
+│   │   │       └── route.ts
+│   │   └── notes/
+│   │       ├── route.ts
+│   │       └── [id]/
+│   │           └── route.ts
+│   │
+│   ├── components/
+│   │   ├── app-shell.tsx
+│   │   ├── brand.tsx
+│   │   ├── icons.tsx
+│   │   └── role-badge.tsx
+│   │
+│   ├── login/
+│   │   ├── page.tsx
+│   │   └── passkey-sign-in.tsx
+│   │
+│   ├── dashboard/
+│   │   ├── page.tsx
+│   │   ├── notes.tsx
+│   │   └── add-passkey-button.tsx
+│   │
+│   ├── admin/
+│   │   ├── page.tsx
+│   │   ├── actions.ts
+│   │   └── mfa/
+│   │       ├── setup/
+│   │       ├── verify/
+│   │       └── actions.ts
+│   │
+│   ├── globals.css
 │   ├── layout.tsx
-│   └── page.tsx                          Landing page
+│   └── page.tsx
+│
 ├── lib/
-│   ├── prisma.ts                         Prisma client (singleton)
-│   ├── api-auth.ts                       Identifies the caller (API key or session) and rate limits
-│   ├── api-keys.ts                       Key generation and hashing
-│   ├── admin-guard.ts                    Checks login, admin role and MFA in one place
-│   ├── mfa.ts                            TOTP, backup codes and the signed MFA cookie
-│   ├── crypto.ts                         AES-256-GCM encryption for MFA secrets
-│   └── rate-limit.ts                     Simple in-memory rate limiter
+│   ├── prisma.ts
+│   └── ...
+│
 ├── prisma/
-│   ├── schema.prisma                     Models: User, Account, Session, AuditLog, BackupCode, Authenticator, Note, ApiKey, LoginEvent
-│   └── migrations/                       SQL migrations
-├── prisma7.config.ts                     Prisma CLI configuration
-├── auth.config.ts                        Providers and callbacks (no database access)
-├── auth.ts                               Full Auth.js setup with Prisma adapter
-├── proxy.ts                              Route protection
-├── next-auth.d.ts                        Type additions for role and id
-├── Dockerfile                            Multi-stage production image
-├── docker-compose.yml                    App, migrations and PostgreSQL
-├── .github/workflows/ci.yml              Lint and build on every push
-├── .env.example                          Required environment variables
-└── package.json
+│   ├── schema.prisma
+│   └── migrations/
+│
+├── generated/
+│   └── prisma/
+│
+├── auth.ts
+├── auth.config.ts
+├── proxy.ts
+├── prisma7.config.ts
+├── next-auth.d.ts
+├── package.json
+├── package-lock.json
+└── README.md
 ```
 
-`auth.config.ts` is kept separate from `auth.ts` so the route proxy can use the lightweight config without importing the database client.
+---
 
-## Getting Started
+## 🚀 Getting Started
+
+Follow these steps to run the project locally.
 
 ### Prerequisites
 
-- Node.js 20.19 or newer
-- A PostgreSQL database (a free [Neon](https://neon.com) project works)
-- A GitHub account and a Google account to create OAuth credentials
+Make sure you have installed:
 
-### 1. Clone and install
+- Node.js 20.19 or newer
+- npm
+- Git
+- PostgreSQL database (Neon is supported)
+- Google account for OAuth setup
+- GitHub account for OAuth setup
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/samridhithapa456/my-auth-app.git
+```
+
+Move into the project directory:
+
+```bash
 cd my-auth-app
+```
+
+### 2. Install Dependencies
+
+```bash
 npm install
 ```
 
-### 2. Create OAuth credentials
+### 3. Configure Environment Variables
 
-**GitHub:** Settings → Developer settings → OAuth Apps → New OAuth App
-- Homepage URL: `http://localhost:3000`
-- Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
+Create a `.env.local` file in the root directory.
 
-**Google:** Google Cloud Console → Google Auth Platform → Clients → Create client (Web application)
-- Authorized JavaScript origins: `http://localhost:3000`
-- Authorized redirect URI: `http://localhost:3000/api/auth/callback/google`
-- While the app is in testing mode, add your own email under **Audience → Test users**
-
-### 3. Set environment variables
-
-```bash
-cp .env.example .env.local
-```
+Add the following variables:
 
 ```env
-AUTH_SECRET=             # generate with: npx auth secret
-AUTH_GITHUB_ID=
-AUTH_GITHUB_SECRET=
-AUTH_GOOGLE_ID=
-AUTH_GOOGLE_SECRET=
-DATABASE_URL=            # PostgreSQL connection string
-MFA_ENCRYPTION_KEY=      # 32 random bytes, base64. Generate with:
-                         # node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+AUTH_SECRET=your_auth_secret
+
+AUTH_GITHUB_ID=your_github_client_id
+AUTH_GITHUB_SECRET=your_github_client_secret
+
+AUTH_GOOGLE_ID=your_google_client_id
+AUTH_GOOGLE_SECRET=your_google_client_secret
+
+DATABASE_URL=your_postgresql_connection_string
 ```
 
-> Never commit `.env` or `.env.local`. Both hold secrets and must stay out of Git.
+Generate an Auth.js secret using:
 
-### 4. Set up the database
+```bash
+npx auth secret
+```
+
+Replace the example values with your actual credentials.
+
+**Important:** Never upload `.env`, `.env.local`, OAuth secrets, database passwords, or other private credentials to GitHub.
+
+### 4. Configure GitHub OAuth
+
+1. Open GitHub.
+2. Go to Settings → Developer Settings → OAuth Apps.
+3. Create a new OAuth application.
+4. Set the Homepage URL:
+
+```text
+http://localhost:3000
+```
+
+5. Set the Authorization Callback URL:
+
+```text
+http://localhost:3000/api/auth/callback/github
+```
+
+6. Copy the Client ID and Client Secret into `.env.local`.
+
+### 5. Configure Google OAuth
+
+1. Open Google Cloud Console.
+2. Create or select a Google Cloud project.
+3. Configure the OAuth consent screen.
+4. Create an OAuth Client ID for a Web Application.
+5. Add this Authorized JavaScript Origin:
+
+```text
+http://localhost:3000
+```
+
+6. Add this Authorized Redirect URI:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+7. Copy the Client ID and Client Secret into `.env.local`.
+
+### 6. Configure the Database
+
+The project uses PostgreSQL with Neon and Prisma.
+
+Add your Neon PostgreSQL connection string to `DATABASE_URL`.
+
+Run the database migrations:
 
 ```bash
 npx prisma migrate deploy --config prisma7.config.ts
+```
+
+Generate the Prisma Client:
+
+```bash
 npx prisma generate --config prisma7.config.ts
 ```
 
-This creates the tables from the files in `prisma/migrations` and generates the Prisma client. When you change `schema.prisma` during development, use `npx prisma migrate dev --name your_change --config prisma7.config.ts` to create a new migration.
+To inspect database records locally, run:
 
-### 5. Run the app
+```bash
+npx prisma studio --config prisma7.config.ts
+```
+
+### 7. Run the Development Server
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Visiting `/dashboard` while logged out sends you to `/login`.
+Open the application:
 
-### 6. Create the first admin
-
-New users start as `USER`. The first admin has to be created by hand. Open the SQL editor of your database (or Prisma Studio), set your user's `role` to `ADMIN`, then sign out and sign in again. After that, admins can change other users' roles from `/admin`:
-
-```sql
-update "User" set role = 'ADMIN' where email = 'you@example.com';
+```text
+http://localhost:3000
 ```
 
-### 7. Set up two-factor authentication
+You can now test Google, GitHub, and Passkey authentication.
 
-The first time an admin opens `/admin`, they are sent to `/admin/mfa/setup`. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy), enter the 6-digit code, and save the backup codes shown. On later logins, `/admin` asks for a code (or one backup code) before it opens.
+---
 
-If an admin loses both their phone and their backup codes, reset their MFA directly in the database and set it up again:
+## 🗄️ Database
 
-```sql
-update "User" set "totpEnabled" = false, "totpSecret" = null
-where email = 'admin@example.com';
-```
+The application uses **Neon PostgreSQL** for persistent data storage and **Prisma ORM** for database operations.
 
-### 8. Add a passkey (optional)
+Important database models include:
 
-Sign in with Google or GitHub, then click **Add a passkey** on the dashboard and approve the prompt (Windows Hello, fingerprint, or a phone). After that, the login page's **Sign in with a passkey** button works. Passkeys are tied to the site's domain, so a passkey created on `localhost` will not work on a deployed site, and you register a new one there.
+| Model | Purpose |
+|---|---|
+| User | Stores registered user information and roles |
+| Account | Stores linked OAuth provider accounts |
+| Session | Supports session-related database records |
+| Authenticator | Stores registered WebAuthn credentials |
+| VerificationToken | Stores verification tokens |
+| BackupCode | Stores hashed MFA recovery codes |
+| AuditLog | Records administrative role changes |
+| Note | Stores user-specific notes |
 
-## Run with Docker
+The project maintains separate local and production database environments.
 
-Docker runs the app and a local PostgreSQL database together, so nothing else needs to be installed.
+---
 
-1. Copy `.env.docker.example` to `.env.docker` and fill in the OAuth keys, `AUTH_SECRET` and `MFA_ENCRYPTION_KEY`.
-2. Stop `npm run dev` if it is running, because both use port 3000.
-3. Start everything:
+## 🔒 Security Practices
 
-   ```bash
-   docker compose up --build
-   ```
+- OAuth-based authentication.
+- Signed JWT session cookies.
+- Server-side route protection.
+- Role-based authorization.
+- WebAuthn-based passkey authentication.
+- Additional MFA verification for administrators.
+- Environment-based secret management.
+- Database-backed user and authenticator records.
+- User-specific access to notes.
 
-4. Open [http://localhost:3000](http://localhost:3000). The `migrate` service creates the tables before the app starts.
+---
 
-The image is built in stages (install, build, run) and the final stage runs as a non-root user. The database lives in a Docker volume, so it survives restarts. Remove it with `docker compose down -v`.
+## 🛣️ Future Improvements
 
-## Continuous integration
+- Production deployment and environment configuration.
+- Additional authentication and account security options.
+- Improved authentication activity monitoring.
+- More advanced admin dashboard features.
+- Expanded API functionality.
+- Automated testing and deployment improvements.
 
-`.github/workflows/ci.yml` runs on every push and pull request. It installs dependencies, runs the linter, and builds the app (which also type-checks it). The build uses placeholder environment values, so no real secrets are stored in GitHub.
+---
 
-## Deployment (Vercel)
-
-1. Push the repository to GitHub and import it in Vercel (**Add New → Project**, then pick the repository).
-2. Create a separate production database (for example a second Neon project) and add these environment variables in **Settings → Environment Variables**:
-   - `DATABASE_URL` (production database, ending in `sslmode=verify-full`)
-   - `AUTH_SECRET` and `MFA_ENCRYPTION_KEY` (new values, not the ones used locally)
-   - `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
-3. Create a second GitHub OAuth App for production, since one app allows only one callback URL:
-   - Homepage URL: your live address
-   - Callback URL: `https://YOUR-URL/api/auth/callback/github`
-4. In Google Cloud, add `https://YOUR-URL` to **Authorized JavaScript origins** and `https://YOUR-URL/api/auth/callback/google` to **Authorized redirect URIs**. Keep the localhost entries.
-5. Apply the migrations to the production database from your computer, in a fresh terminal so the value does not leak into later commands:
-
-   ```powershell
-   $env:DATABASE_URL = "your-production-connection-string"
-   npx prisma migrate deploy --config prisma7.config.ts
-   ```
-
-   Do this **before** deploying code that uses a new table.
-6. Redeploy. Environment variable changes only apply to new deployments.
-7. Sign in once on the live site, promote your account to `ADMIN` in the production database, sign out and in again, then set up two-factor authentication and a passkey for the live address.
-
-## Security Notes
-
-- OAuth secrets, the session secret and the database URL live only in environment variables
-- Sessions are stored in signed, httpOnly cookies, so client-side JavaScript cannot read them
-- Role checks happen on the server (route proxy, page and server action), not only in the UI
-- Role changes re-read the caller's role from the database, so a demoted admin loses access immediately even with an old session cookie
-- Submitted values (roles, note fields) are validated on the server before anything is written
-- API routes check the caller on every request and scope each query to that user's id
-- API keys are random, shown once, stored only as SHA-256 hashes, revocable at any time, and cannot manage other keys
-- Authenticator secrets are encrypted at rest (AES-256-GCM), and backup codes are stored only as SHA-256 hashes
-- Each backup code works once, and marking it used is a single atomic database update
-- The "MFA passed" cookie is HMAC-signed, httpOnly, SameSite=Strict, tied to the user, and expires after 12 hours
-- MFA is enforced in the admin page and again in the role-change server action, so calling the action directly does not bypass it
-- Code attempts and role changes are rate limited. The limiter keeps its counters in memory, so on a serverless host each instance counts separately. A shared store such as Upstash Redis is the planned upgrade
-- Security headers: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`
-- Passkeys are added only by a signed-in user, so each one is tied to an existing account, and only public keys are stored in the database
-- The Auth.js Passkey provider is still marked experimental by its maintainers, so treat that part as a demonstration
-- The app never handles user passwords
-
-## Roadmap
-
-- [x] **Phase 1:** OAuth login (Google, GitHub), protected dashboard, sign out
-- [x] **Phase 2:** PostgreSQL + Prisma, persistent users, role-based access, admin page
-  - [x] Admin UI to change user roles, with an audit log
-- [x] **Phase 3:** Security hardening
-  - [x] Security headers, Zod input validation, rate limiting
-  - [x] MFA for admins (authenticator app, encrypted secrets, backup codes)
-  - [x] Passkeys (WebAuthn, experimental Auth.js provider)
-- [ ] **Phase 4:** REST API backend and a real dashboard
-  - [x] Notes REST API and dashboard section
-  - [x] Redesigned interface with light and dark themes
-  - [x] Deployed on Vercel with a production database
-  - [x] Personal API keys for calling the API from scripts
-  - [x] Login activity and security overview
-  - [ ] Shared rate limiter (Upstash Redis)
-- [ ] **Phase 5:** Containers, CI/CD and cloud
-  - [x] Dockerfile and Docker Compose setup
-  - [x] GitHub Actions workflow (lint and build)
-  - [ ] Deployment on AWS
-
-## Author
+## 👩‍💻 Author
 
 **Samridhi Thapa**
-B.Tech in Computer Science and Engineering
+
 GitHub: [@samridhithapa456](https://github.com/samridhithapa456)
+
+---
+
+## 📄 License
+
+This project is currently developed for learning and development purposes. A formal open-source license can be added when the project is ready for public distribution.
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
