@@ -8,6 +8,8 @@ The project focuses on building a secure, scalable, and user-friendly authentica
 
 ---
 
+**Live demo:** https://my-auth-app-flame.vercel.app
+
 ## ✨ Features
 
 ### 🔑 Authentication
